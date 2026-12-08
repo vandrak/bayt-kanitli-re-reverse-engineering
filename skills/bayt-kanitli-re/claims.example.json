@@ -1,0 +1,6 @@
+{
+  "claims": [
+    { "name": "DOS header magic", "offset": "0x0", "bytes": "4D 5A" },
+    { "name": "DOS stub message", "offset": "0x4E", "ascii": "This program" }
+  ]
+}
