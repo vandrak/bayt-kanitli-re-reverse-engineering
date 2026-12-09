@@ -35,9 +35,19 @@ python verify_claims.py find target.bin "4D 5A ?? 00"
 python verify_claims.py verify target.bin claims.json
 ```
 
-Claims format: see `claims.example.json`. Add `"sha256"` to pin the exact file.
+Claims format: see `claims.example.json`. Each claim has exactly one of `bytes` (hex, `??` wildcard; `4D 5A`, `4d5a`, `0x4D,0x5A` all work), `ascii`, `utf16le`, or `int` + `value` (`u8`, `i16le`, `u32be`, `i64le` ...; little-endian when unspecified, sign and range checked). Offsets: `26`, `"0x1A"` or `"0016"` (decimal). Add `"sha256"` to pin the exact file.
+Large files are read only at the claimed ranges; `find` is memory-mapped and stops at `--limit` (default 1000, `0` = all).
 Offsets are **file offsets**, not virtual addresses. Convert with the section table first.
 Exit code: 0 all verified, 1 something failed, 2 bad input.
+
+Patching (only with explicit approval, see section 1) works on a copy and never on the target:
+
+```bash
+python verify_claims.py patch target.bin patches.json --out target.patched.bin
+```
+
+`patches.json`: `{"sha256_before": "...", "patches": [{"name": "...", "offset": "0x40", "expect": "74 05", "write": "EB 05"}]}`.
+It checks the pinned hash and that `expect` matches the current bytes, writes a temp copy, reads every patched range back and compares the whole-file SHA-256 with the hash computed from the original plus the patches. Any difference: nothing is written, exit 1. Success prints SHA-256 before and after.
 
 A match proves the bytes are there. It does not prove what they mean; test behaviour separately.
 
