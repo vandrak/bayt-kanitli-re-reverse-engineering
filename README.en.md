@@ -43,12 +43,36 @@ python $S verify program.exe skills/bayt-kanitli-re/claims.example.json
 
 Claim types: `bytes` (`??` wildcard), `ascii`, `utf16le`. An optional `sha256` pins the file. Exit code: `0` all verified, `1` mismatch, `2` bad input.
 
+`verify` also knows `int` claims (`u16le`, `i32be`...) and a `patch` subcommand: it patches a copy, reads it back and writes nothing on any difference.
+
 ## Limits
 
 - Offsets are file offsets, not virtual addresses.
 - A match shows the bytes are there, not what they mean.
 - No disassembler or decompiler included.
 - Reads the whole file into memory.
+
+## Tool compatibility
+
+The scripts are tool-independent command-line programs, and SKILL.md uses the open Agent Skills format (only `name` + `description`). `kur.py` copies the skill into your tool's folder (checked against official docs, Dec 2026):
+
+| Tool | `--hedef` | User folder | Project folder (`--proje`) |
+|---|---|---|---|
+| Claude Code | `claude` | `~/.claude/skills` | `.claude/skills` |
+| Codex CLI | `codex` | `~/.agents/skills` | `.agents/skills` |
+| Gemini CLI | `gemini` | `~/.gemini/skills` (`~/.agents/skills` is read too) | `.gemini/skills` |
+| OpenCode | `opencode` | `~/.config/opencode/skills` | `.opencode/skills` |
+| Cursor | `cursor` | `~/.cursor/skills` | `.cursor/skills` |
+| GitHub Copilot CLI | `copilot` | `~/.copilot/skills` | `.github/skills` |
+| Antigravity | `antigravity` | `~/.gemini/config/skills` | `.agents/skills` |
+| Shared path | `agents` | `~/.agents/skills` | `.agents/skills` |
+
+```bash
+python kur.py --hedef claude,codex        # into your user folder
+python kur.py --hedef all --proje . --kuru  # into a project, plan only
+```
+
+An existing skill is left alone unless you pass `--overwrite`; then the old copy moves to a `skills-yedek` folder. `AGENTS.md` carries the same rules for agents that do not read skills.
 
 ## Tests
 
