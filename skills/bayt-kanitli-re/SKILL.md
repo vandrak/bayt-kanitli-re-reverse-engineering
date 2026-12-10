@@ -1,6 +1,8 @@
 ---
 name: bayt-kanitli-re
 description: "Byte-verified reverse engineering of binaries, firmware, drivers and device protocols: no offset, struct or packet claim counts until it matches the bytes. For targets you own or are authorized to analyze. Triggers: reverse engineer this binary, analyze this firmware or protocol, verify this offset, bu dosyayı tersine mühendislikle incele, protokolü çöz, offset'i doğrula."
+metadata:
+  version: "1.0.0"
 ---
 
 # Byte-verified reverse engineering
@@ -37,7 +39,27 @@ python verify_claims.py verify target.bin claims.json
 
 Claims format: see `claims.example.json`. Each claim has exactly one of `bytes` (hex, `??` wildcard; `4D 5A`, `4d5a`, `0x4D,0x5A` all work), `ascii`, `utf16le`, or `int` + `value` (`u8`, `i16le`, `u32be`, `i64le` ...; little-endian when unspecified, sign and range checked). Offsets: `26`, `"0x1A"` or `"0016"` (decimal). Add `"sha256"` to pin the exact file.
 Large files are read only at the claimed ranges; `find` is memory-mapped and stops at `--limit` (default 1000, `0` = all).
-Offsets are **file offsets**, not virtual addresses. Convert with the section table first.
+Offsets are **file offsets**. For a virtual address, either convert it or put `"va"` in the claim instead of `"offset"`:
+
+```bash
+python verify_claims.py sections target.exe          # ELF, PE, little-endian Mach-O: name, file offset, size, VA
+python verify_claims.py addr target.exe 0x140001000  # VA -> file offset
+python verify_claims.py addr target.exe 0x400 --offset
+```
+
+Layout and checksum claims (in the same `claims` list):
+
+- `struct`: fields are laid out one after another from the claim's `offset`/`va`. Fields take `bytes`, `ascii`, `utf16le`, `int` (+ optional `value`) or `skip`. Optional `at` (expected offset inside the struct), claim-level `endian` (`le`/`be`), `align` (natural alignment) and `size` (expected total) turn layout assumptions into checks.
+- `crc32`, `adler32`, `md5`, `sha1`, `sha256`, `sum8`, `xor8` together with `length`: checks a checksum or digest of a byte range (hex text for the short sums).
+
+```json
+{"name": "header", "offset": "0x100", "size": "0x8", "struct": [
+  {"name": "sig", "ascii": "PE"}, {"skip": 2},
+  {"name": "machine", "int": "u16", "value": "0x8664", "at": 4}]}
+{"name": "payload crc", "offset": "0x200", "length": 64, "crc32": "CBF43926"}
+```
+
+Reports: `verify ... --format text|json|sarif` (stdout; SARIF lists only the failed claims with `byteOffset`).
 Exit code: 0 all verified, 1 something failed, 2 bad input.
 
 Patching (only with explicit approval, see section 1) works on a copy and never on the target:
