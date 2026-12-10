@@ -4,7 +4,9 @@
 
 [English](README.en.md) · Türkçe
 
-**bayt-kanitli-re**, tersine mühendislik yaparken ajanın öne sürdüğü her iddiayı (offset, yapı alanı, paket baytı, opcode) dosyanın gerçek baytlarına karşı denetleyen bir Agent Skill'i ve Python komut satırı aracıdır (`verify_claims.py`). Firmware, ikili dosya (binary), sürücü veya cihaz protokolü inceleyen ve ajanın uydurduğu offset'lere güvenmek istemeyen kişiler için yazıldı. Claude Code, Codex CLI, Gemini CLI, OpenCode, Cursor, GitHub Copilot CLI ve Antigravity için kurulum betiği içerir. Yalnızca sahibi olduğunuz veya analiz izniniz olan hedeflerde kullanın.
+**bayt-kanitli-re**, tersine mühendislik yaparken ajanın öne sürdüğü her iddiayı (offset, yapı alanı, paket baytı, opcode) dosyanın gerçek baytlarına karşı denetleyen bir Agent Skill'i ve Python komut satırı aracıdır (`verify_claims.py`). Firmware, ikili dosya (binary), sürücü veya cihaz protokolü inceleyen ve ajanın uydurduğu offset'lere güvenmek istemeyen kişiler için yazıldı. Claude Code, Codex CLI, Gemini CLI, OpenCode, Cursor, GitHub Copilot CLI ve Antigravity için kurulum betiği içerir.
+
+> **Yetki notu:** Araç yalnızca kendi dosyalarınızda veya analiz izniniz olan hedeflerde kullanılmak üzere yazıldı. Lisans kırma, DRM atlatma ya da kötü amaçlı yazılım geliştirme için tasarlanmadı ve bu amaçlarla özellik eklenmeyecek.
 
 ![Hipotez → Bayt kontrolü → OK / FAIL](docs/img/overview.svg)
 
@@ -14,7 +16,7 @@ Dil modelleri disassembler çıktısını yanlış okuyabilir, olmayan bir yapı
 
 ## Hangi araçlarla çalışır?
 
-`SKILL.md` açık Agent Skills biçimindedir (yalnız `name` ve `description` alanları). Betik ise araçtan bağımsız bir komut satırı programıdır. `kur.py`, skill'i aşağıdaki araçların skill klasörüne kopyalar. Klasör yolları ilgili araçların belgelerine göre yazıldı (Aralık 2026); araç sürümleri değiştikçe değişebilir.
+`SKILL.md` açık Agent Skills biçimindedir (`name`, `description` ve `metadata.version` alanları). Betik ise araçtan bağımsız bir komut satırı programıdır. `kur.py`, skill'i aşağıdaki araçların skill klasörüne kopyalar. Klasör yolları ilgili araçların belgelerine göre yazıldı (Aralık 2026); araç sürümleri değiştikçe değişebilir.
 
 | Araç | `--hedef` | Kullanıcı klasörü | Proje klasörü (`--proje`) |
 |---|---|---|---|
@@ -79,6 +81,48 @@ python $S verify program.exe skills/bayt-kanitli-re/claims.example.json
 
 Çıkış kodu: `0` hepsi doğru, `1` en az bir iddia tutmadı, `2` hatalı girdi.
 
+## Neler yapabilir?
+
+| Komut / alan | Ne yapar |
+|---|---|
+| `find` | Bayt örüntüsünün (`??` joker) dosya offset'lerini listeler. |
+| `verify` | İddia dosyasındaki her iddiayı baytlara karşı sınar; `--format text\|json\|sarif` ile rapor verir. |
+| `sections` | ELF, PE ve little-endian Mach-O için bölüm adı, dosya offset'i, boyut ve sanal adres (VA) tablosu çıkarır. |
+| `addr` | VA'yı dosya offset'ine (ve `--offset` ile tersini) çevirir. İddialarda `offset` yerine `"va"` yazılabilir. |
+| `struct` iddiası | Alanları sırayla dizer; her alanı sınar, `at` (alan offset'i), `align` (hizalama), `endian` ve `size` (toplam boyut) ile yerleşim varsayımlarını da denetler. |
+| `crc32`, `adler32`, `md5`, `sha1`, `sha256`, `sum8`, `xor8` + `length` | Bir bayt aralığının sağlama toplamını ya da özetini iddia olarak sınar. |
+| `patch` | Kopyaya yama uygular, geri okur, tutmazsa hiçbir şey yazmaz. |
+
+![verify çıktısı: 4 iddia doğrulandı, 2 iddia tutmadı](docs/img/demo.svg)
+
+Yukarıdaki çıktıda `.text` iddiası ajanın uydurduğu bir başlangıç baytıydı; gerçek bayt farklı olduğu için `FAIL` verdi.
+
+### Yapı (struct) iddiası
+
+```json
+{
+  "claims": [
+    { "name": "PE header", "offset": "0x100", "size": "0x8", "struct": [
+        { "name": "signature", "ascii": "PE" },
+        { "skip": 2 },
+        { "name": "machine", "int": "u16", "value": "0x8664", "at": 4 },
+        { "name": "sections", "int": "u16", "value": 6, "at": 6 } ] },
+    { "name": ".text başlangıcı", "va": "0x140001000", "bytes": "48 83 EC ??" },
+    { "name": "veri bloğu CRC", "offset": "0x200", "length": 64, "crc32": "CBF43926" }
+  ]
+}
+```
+
+`int` alanında tür belirtilmezse yapı düzeyindeki `endian` (varsayılan `le`) kullanılır. `value` verilmeyen `int` alanı yalnız yerini tutar. `align` açıksa her tamsayı alanı kendi boyutuna hizalanır; boşluk baytları denetlenmez.
+
+### Makine okunur rapor
+
+```bash
+python $S verify program.exe claims.json --format sarif > claims.sarif
+```
+
+SARIF çıktısı yalnız tutmayan iddiaları, `byteOffset` ve `byteLength` ile birlikte listeler. `--format json` her iddia için `verified`/`failed` durumu verir. Her iki biçimde de çıkış kodu aynıdır.
+
 ## Nasıl çalışır?
 
 - **İddia türleri:** `bytes` (`??` joker; `4D 5A`, `4d5a`, `0x4D,0x5A` yazımları kabul edilir), `ascii`, `utf16le` ve `int` + `value` (`u8`, `i16le`, `u32be` gibi; belirtilmezse little-endian, işaret ve aralık denetlenir).
@@ -97,10 +141,10 @@ Skill'in akışı: önce kapsam ve izin teyidi, ardından tanımla, çıkar (str
 
 ## Sınırlamalar
 
-- Offset'ler dosya offset'idir, sanal adres değildir; önce bölüm tablosuyla dönüştürün.
+- Offset'ler dosya offset'idir. Sanal adres için `addr` ya da `"va"` kullanın; bu yalnız ELF, PE ve little-endian Mach-O için çalışır (fat ve big-endian dosyalar desteklenmez). Bölümü olmayan (bss gibi) adresler dosyada bayt taşımadığı için reddedilir.
 - Eşleşme baytın orada olduğunu gösterir, ne anlama geldiğini kanıtlamaz; davranışı ayrıca test edin.
 - Disassembler veya decompiler içermez; Ghidra, radare2, objdump gibi araçların yerine geçmez.
-- Aracın kendi testleri Windows'ta Python 3.14 ile çalıştırıldı; macOS ve Linux'ta denenmedi.
+- Testler (23 adet) Windows'ta Python 3.12 ve 3.14 ile çalıştırıldı; macOS ve Linux'ta denenmedi. Bölüm tablosu ayrıştırıcıları sentetik ELF, PE ve Mach-O dosyalarıyla ve bir gerçek PE dosyasıyla sınandı.
 
 ## Sık sorulan sorular
 
@@ -119,11 +163,22 @@ Claude Code, Codex CLI, Gemini CLI, OpenCode, Cursor, GitHub Copilot CLI ve Anti
 **Windows'ta çalışır mı?**
 Evet, testler Windows'ta çalıştırıldı. Kurulum için PowerShell örneği yukarıda.
 
+**Yapı tanımı, sağlama toplamı, SARIF ve VA çevirisi neden betiğin içinde?**
+İddiayı yazan ajanın kullandığı biçimle denetleyen aracın biçimi aynı olsun diye. Ayrı bir yapı tanım dili ya da ek paket gerekmez; her şey tek dosyalık standart kütüphane programıdır.
+
 ## Test
 
 ```bash
 python -X utf8 -m unittest discover -s tests
 ```
+
+## Geliştiren
+
+[Süleyman Arif Gürü](https://www.sektorpostasi.com/yazarlar/suleyman-arif-guru/), dijital pazarlama ve SEO uzmanı. Türkçe SEO, yapay zekâ araması ve ölçümleme üzerine yazılarını [Sektör Postası](https://www.sektorpostasi.com/)'nda yayımlıyor; diğer araçları için [github.com/vandrak](https://github.com/vandrak).
+
+## Sürüm
+
+Değişiklikler için [CHANGELOG.md](CHANGELOG.md).
 
 ## Lisans
 

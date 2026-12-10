@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="310" viewBox="0 0 720 310" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" role="img" aria-label="verify_claims.py output: four claims verified, two failed">
+<title>verify_claims.py output: four claims verified, two failed</title>
+<rect width="720" height="310" rx="14" fill="#0d1117"/>
+<rect width="720" height="38" rx="14" fill="#161b22"/><rect y="24" width="720" height="14" fill="#161b22"/>
+<circle cx="24" cy="19" r="6" fill="#f85149"/><circle cx="46" cy="19" r="6" fill="#d29922"/><circle cx="68" cy="19" r="6" fill="#3fb950"/>
+<text x="28" y="78" fill="#e6edf3" font-size="15" xml:space="preserve">$ python verify_claims.py verify sample.exe demo.json</text>
+<text x="28" y="106" fill="#3fb950" font-size="15" xml:space="preserve">OK   DOS magic: offset 0x0 has 4D 5A</text>
+<text x="28" y="134" fill="#3fb950" font-size="15" xml:space="preserve">OK   PE header.signature: offset 0x100 has 50 45</text>
+<text x="28" y="162" fill="#3fb950" font-size="15" xml:space="preserve">OK   PE header.machine: offset 0x104 has 64 86</text>
+<text x="28" y="190" fill="#3fb950" font-size="15" xml:space="preserve">OK   PE header.sections: offset 0x106 has 06 00</text>
+<text x="28" y="218" fill="#f85149" font-size="15" xml:space="preserve">FAIL .text first bytes: offset 0x400 has 48 FF 25 89</text>
+<text x="28" y="246" fill="#f85149" font-size="15" xml:space="preserve">FAIL stub claim: offset 0x40 has 0E 1F</text>
+<text x="28" y="274" fill="#8b949e" font-size="15" xml:space="preserve">exit code 1</text>
+</svg>

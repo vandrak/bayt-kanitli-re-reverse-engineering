@@ -4,7 +4,9 @@
 
 English · [Türkçe](README.md)
 
-**bayt-kanitli-re** is an Agent Skill and a Python command-line tool (`verify_claims.py`) that checks every reverse-engineering claim an AI agent makes (offset, struct field, packet byte, opcode) against the actual bytes of the file. It is for people analyzing binaries, firmware, drivers or device protocols who do not want to trust offsets an agent may have invented. It ships an installer for Claude Code, Codex CLI, Gemini CLI, OpenCode, Cursor, GitHub Copilot CLI and Antigravity. Use it only on targets you own or are authorized to analyze.
+**bayt-kanitli-re** is an Agent Skill and a Python command-line tool (`verify_claims.py`) that checks every reverse-engineering claim an AI agent makes (offset, struct field, packet byte, opcode) against the actual bytes of the file. It is for people analyzing binaries, firmware, drivers or device protocols who do not want to trust offsets an agent may have invented. It ships an installer for Claude Code, Codex CLI, Gemini CLI, OpenCode, Cursor, GitHub Copilot CLI and Antigravity.
+
+> **Authorization note:** this tool is meant for your own files and for targets you are authorized to analyze. It is not designed for license cracking, DRM circumvention or malware development, and no features will be added for those purposes.
 
 ![Hypothesis → Byte check → OK / FAIL](docs/img/overview.en.svg)
 
@@ -14,7 +16,7 @@ Language models can misread disassembly, name a struct field that does not exist
 
 ## Which AI coding tools does it work with?
 
-`SKILL.md` uses the open Agent Skills format (only `name` and `description`), and the script is a tool-independent command-line program. `kur.py` copies the skill into the skill folder of the tools below. The folder paths were taken from each tool's documentation (Dec 2026) and may change as the tools do.
+`SKILL.md` uses the open Agent Skills format (`name`, `description` and `metadata.version`), and the script is a tool-independent command-line program. `kur.py` copies the skill into the skill folder of the tools below. The folder paths were taken from each tool's documentation (Dec 2026) and may change as the tools do.
 
 | Tool | `--hedef` | User folder | Project folder (`--proje`) |
 |---|---|---|---|
@@ -79,6 +81,48 @@ A claims file looks like this:
 
 Exit code: `0` all verified, `1` at least one claim failed, `2` bad input.
 
+## What can it do?
+
+| Command / field | What it does |
+|---|---|
+| `find` | Lists the file offsets of a byte pattern (`??` is a wildcard). |
+| `verify` | Tests every claim in a claims file against the bytes; reports as `--format text\|json\|sarif`. |
+| `sections` | Prints section name, file offset, size and virtual address (VA) for ELF, PE and little-endian Mach-O files. |
+| `addr` | Converts a VA to a file offset (and back with `--offset`). A claim may use `"va"` instead of `offset`. |
+| `struct` claim | Lays fields out one after another and tests each one; `at` (field offset), `align`, `endian` and `size` (total) also check layout assumptions. |
+| `crc32`, `adler32`, `md5`, `sha1`, `sha256`, `sum8`, `xor8` + `length` | Tests a checksum or digest of a byte range as a claim. |
+| `patch` | Applies patches to a copy, reads them back, writes nothing on a mismatch. |
+
+![verify output: 4 claims verified, 2 failed](docs/img/demo.svg)
+
+In the output above the `.text` claim was a first-bytes guess an agent might make; the real bytes differ, so it fails.
+
+### Struct claims
+
+```json
+{
+  "claims": [
+    { "name": "PE header", "offset": "0x100", "size": "0x8", "struct": [
+        { "name": "signature", "ascii": "PE" },
+        { "skip": 2 },
+        { "name": "machine", "int": "u16", "value": "0x8664", "at": 4 },
+        { "name": "sections", "int": "u16", "value": 6, "at": 6 } ] },
+    { "name": ".text start", "va": "0x140001000", "bytes": "48 83 EC ??" },
+    { "name": "data block CRC", "offset": "0x200", "length": 64, "crc32": "CBF43926" }
+  ]
+}
+```
+
+An `int` field without an endian suffix uses the struct-level `endian` (default `le`). An `int` field without `value` only reserves its place. With `align` on, each integer field is aligned to its own size; the padding bytes are not checked.
+
+### Machine-readable reports
+
+```bash
+python $S verify program.exe claims.json --format sarif > claims.sarif
+```
+
+SARIF lists only the failed claims, with `byteOffset` and `byteLength`. `--format json` gives a `verified`/`failed` status per claim. The exit code is the same in every format.
+
 ## How does it work?
 
 - **Claim types:** `bytes` (`??` wildcard; `4D 5A`, `4d5a` and `0x4D,0x5A` are all accepted), `ascii`, `utf16le`, and `int` + `value` (`u8`, `i16le`, `u32be` and so on; little-endian when unspecified, sign and range checked).
@@ -97,10 +141,10 @@ The skill's workflow: confirm scope and permission first, then identify, extract
 
 ## Limitations
 
-- Offsets are file offsets, not virtual addresses; convert with the section table first.
+- Offsets are file offsets. For a virtual address use `addr` or `"va"`; this works for ELF, PE and little-endian Mach-O only (fat and big-endian files are not supported). Addresses outside any file-backed section (such as bss) are rejected because they hold no bytes in the file.
 - A match shows the bytes are there, not what they mean; test behavior separately.
 - It includes no disassembler or decompiler and does not replace Ghidra, radare2 or objdump.
-- The project's own tests were run on Windows with Python 3.14; macOS and Linux were not tried.
+- The 23 tests ran on Windows with Python 3.12 and 3.14; macOS and Linux were not tried. The section-table parsers were checked against synthetic ELF, PE and Mach-O files and one real PE file.
 
 ## FAQ
 
@@ -119,11 +163,22 @@ No. `patch` always writes to a copy given with `--out`, and writes nothing if th
 **Does it work on Windows?**
 Yes, the tests were run on Windows. A PowerShell install example is above.
 
+**Why are struct checks, checksums, SARIF and VA conversion inside the script?**
+So the format the agent writes claims in is the format the checker reads. There is no separate structure language and no extra package; everything is one standard-library program.
+
 ## Tests
 
 ```bash
 python -X utf8 -m unittest discover -s tests
 ```
+
+## Author
+
+Built by [Süleyman Arif Gürü](https://www.sektorpostasi.com/yazarlar/suleyman-arif-guru/), a digital marketing and SEO specialist. He writes about Turkish SEO, AI search and measurement on [Sektör Postası](https://www.sektorpostasi.com/); more tools at [github.com/vandrak](https://github.com/vandrak).
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
