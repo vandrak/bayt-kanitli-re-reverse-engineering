@@ -8,7 +8,7 @@
 
 English · [Türkçe](README.md)
 
-**bayt-kanitli-re** is an Agent Skill, a Python command-line tool (`verify_claims.py`) and a std-only Rust verifier (`verify-claims-rs`) that check every reverse-engineering claim an AI agent makes (offset, struct field, packet byte, opcode) against the actual bytes of the file. It is for people analyzing binaries, firmware, drivers or device protocols who do not want to trust offsets an agent may have invented. It ships an installer for Claude Code, Codex CLI, Gemini CLI, OpenCode, Cursor, GitHub Copilot CLI and Antigravity.
+**bayt-kanitli-re** is an Agent Skill and a std-only Rust verifier (`verify-claims-rs`, `v1.1.0`) that check every reverse-engineering claim an AI agent makes (offset, struct field, packet byte, opcode) against the actual bytes of the file. **Zero external dependencies**, JSON/SARIF reports, `246.26 -> 26.31 ms` and `18.29 -> 2.60 MiB` (9.36x faster, 7.03x less memory). An optional Python 3.8+ reference/alternative (`verify_claims.py`) is also included. It is for people analyzing binaries, firmware, drivers or device protocols who do not want to trust offsets an agent may have invented. It ships an installer for Claude Code, Codex CLI, Gemini CLI, OpenCode, Cursor, GitHub Copilot CLI and Antigravity.
 
 > **Authorization note:** this tool is meant for your own files and for targets you are authorized to analyze. It is not designed for license cracking, DRM circumvention or malware development, and no features will be added for those purposes.
 
@@ -16,11 +16,11 @@ English · [Türkçe](README.md)
 
 ## How do you stop an AI agent from inventing offsets in reverse engineering?
 
-Language models can misread disassembly, name a struct field that does not exist, or present an offset as "probably". This skill gives the agent one rule: every claim is labeled `verified` (bytes checked), `inferred` (reasoned, not checked) or `unknown`, and only a byte match counts as `verified`. `verify_claims.py` runs the claims against the file and returns a non-zero exit code when one does not hold.
+Language models can misread disassembly, name a struct field that does not exist, or present an offset as "probably". This skill gives the agent one rule: every claim is labeled `verified` (bytes checked), `inferred` (reasoned, not checked) or `unknown`, and only a byte match counts as `verified`. `verify-claims-rs` runs the claims against the file and returns a non-zero exit code when one does not hold.
 
 ## Which AI coding tools does it work with?
 
-`SKILL.md` uses the open Agent Skills format (`name`, `description` and `metadata.version`), and the script is a tool-independent command-line program. `kur.py` copies the skill into the skill folder of the tools below. The folder paths were taken from each tool's documentation (Dec 2026) and may change as the tools do.
+`SKILL.md` uses the open Agent Skills format (`name`, `description` and `metadata.version`), and `verify-claims-rs` is a tool-independent command-line program (optional reference: `verify_claims.py`). `kur.py` copies the skill into the skill folder of the tools below. The folder paths were taken from each tool's documentation (Dec 2026) and may change as the tools do.
 
 | Tool | `--hedef` | User folder | Project folder (`--proje`) |
 |---|---|---|---|
@@ -37,16 +37,21 @@ For agents that do not read skills, [`AGENTS.md`](AGENTS.md) in the repo root ca
 
 ## How do you install it?
 
-Requirements: Python 3.8 or newer (standard library only, no extra packages).
+Requirements: **Rust** (`cargo`, edition 2021; zero external crates). Python 3.8+ (standard library only) is used for the `kur.py` skill installer.
 
 ```bash
 git clone https://github.com/vandrak/bayt-kanitli-re-reverse-engineering
 cd bayt-kanitli-re-reverse-engineering
+
+# 1) Build the Rust verifier (v1.1.0, zero external crates)
+cd rust && cargo build --release --locked && cd ..
+
+# 2) Install the skill into your agent
 python kur.py --hedef claude,codex           # into your user folder
 python kur.py --hedef all --proje . --kuru   # all tools, into a project, plan only
 ```
 
-Use `python3` if `python` is missing. An existing skill is left alone unless you pass `--overwrite`; then the old copy moves to a sibling `skills-yedek` folder.
+For a ready static binary, download the `v1.1.0` Linux musl (`tar.gz`) or Windows `+crt-static` (`zip`) artifact from [Releases](https://github.com/vandrak/bayt-kanitli-re-reverse-engineering/releases) and check it against `SHA256SUMS.txt`. Use `python3` if `python` is missing; Python is only for `kur.py` and the optional `verify_claims.py`. An existing skill is left alone unless you pass `--overwrite`; then the old copy moves to a sibling `skills-yedek` folder.
 
 To install by hand, copy `skills/bayt-kanitli-re` into your tool's skill folder:
 
@@ -63,14 +68,16 @@ Then ask your agent to "analyze this firmware" or "verify this offset".
 ## Quick usage example
 
 ```bash
-S=skills/bayt-kanitli-re/scripts/verify_claims.py
+B=rust/target/release/verify-claims-rs
 
 # List file offsets of a byte pattern (?? is a wildcard byte)
-python $S find program.exe "4D 5A ?? 00"
+$B find program.exe "4D 5A ?? 00"
 
-# Verify claims against the file
-python $S verify program.exe skills/bayt-kanitli-re/claims.example.json
+# Verify claims against the file (add --format json|sarif for a machine-readable report)
+$B verify program.exe skills/bayt-kanitli-re/claims.example.json
 ```
+
+As an optional reference / alternative, `skills/bayt-kanitli-re/scripts/verify_claims.py` (Python 3.8+) offers the same commands and exit codes (`python $S verify program.exe claims.json`).
 
 A claims file looks like this:
 
@@ -122,14 +129,14 @@ An `int` field without an endian suffix uses the struct-level `endian` (default 
 ### Machine-readable reports
 
 ```bash
-python $S verify program.exe claims.json --format sarif > claims.sarif
+$B verify program.exe claims.json --format sarif > claims.sarif
 ```
 
 SARIF lists only the failed claims, with `byteOffset` and `byteLength`. `--format json` gives a `verified`/`failed` status per claim. The exit code is the same in every format.
 
-## Rust verifier (`verify-claims-rs`)
+## Primary tool: `verify-claims-rs` (Rust, v1.1.0)
 
-`verify-claims-rs` under `rust/` is a std-only Rust port that offers the same commands (`find`, `verify`, `patch`, `sections`, `addr`): **zero external crates**, edition 2021, its own SHA-256/MD5/SHA-1 implementation and JSON/SARIF output. It returns the same exit codes as the Python version (`0` verified, `1` failed, `2` bad input) and produces the same text/JSON/SARIF reports.
+`verify-claims-rs` under `rust/` is a std-only Rust verifier offering `find`, `verify`, `patch`, `sections` and `addr`: **zero external crates**, edition 2021, its own SHA-256/MD5/SHA-1 implementation and JSON/SARIF output. Its exit codes (`0` verified, `1` failed, `2` bad input) and text/JSON/SARIF reports match the optional Python reference `verify_claims.py`.
 
 ```bash
 cd rust
@@ -138,7 +145,7 @@ cargo build --release --locked
 ./target/release/verify-claims-rs find ../program.exe "4D 5A ?? 00"
 ```
 
-- **Differential tests:** `rust/tests/differential.rs` runs the Python `verify_claims.py` and the Rust binary on the same target and claims and compares output and exit codes (`find`, `verify`, `int`/formats/`sha256` pinning, `patch`, `sections`, JSON/SARIF reports).
+- **Differential tests:** `rust/tests/differential.rs` runs the reference Python `verify_claims.py` and the Rust binary on the same target and claims and compares output and exit codes (`find`, `verify`, `int`/formats/`sha256` pinning, `patch`, `sections`, JSON/SARIF reports).
 - **Static binaries:** the `v1.1.0` release ships Linux `x86_64-unknown-linux-musl` (`tar.gz`) and Windows `x86_64-pc-windows-msvc` (`+crt-static`, `zip`) artifacts plus `SHA256SUMS.txt`; see [Releases](https://github.com/vandrak/bayt-kanitli-re-reverse-engineering/releases).
 - **Measurement:** median of 25 runs on a 1 MiB target file with 7 claims (`bytes`, `ascii`, `int`, `struct`, `crc32`, `sha256`, `md5`), process start included, on Windows: Python `246.26 ms` / `18.29 MiB` peak memory, `verify-claims-rs` `26.31 ms` / `2.60 MiB` — **9.36x faster, 7.03x less memory**. The benchmark harness is not part of the repository; the numbers are the exact result of the local measurement.
 
@@ -153,7 +160,7 @@ cargo build --release --locked
 - **Patching (`patch`):** never modifies the target. It applies the patches to a copy, reads every patched range back, and compares the whole-file SHA-256 with the value computed from the original plus the patches. On any difference nothing is written and the exit code is `1`.
 
 ```bash
-python $S patch target.bin patches.json --out target.patched.bin
+$B patch target.bin patches.json --out target.patched.bin
 ```
 
 `patches.json` format: `{"sha256_before": "...", "patches": [{"name": "...", "offset": "0x40", "expect": "74 05", "write": "EB 05"}]}`
@@ -170,7 +177,7 @@ The skill's workflow: confirm scope and permission first, then identify, extract
 ## FAQ
 
 **How do I check whether an offset an agent gave me is correct?**
-Search the pattern with `verify_claims.py find`, or write the offset and expected bytes into a claims file and run `verify`. Exit code `0` means the bytes match the claim.
+Search the pattern with `verify-claims-rs find`, or write the offset and expected bytes into a claims file and run `verify`. Exit code `0` means the bytes match the claim.
 
 **Does this skill analyze the file and work out the structure by itself?**
 No. The agent and your own tools do the analysis; this project only tests the claims against the bytes and steers the agent to label them.
@@ -184,8 +191,8 @@ No. `patch` always writes to a copy given with `--out`, and writes nothing if th
 **Does it work on Windows?**
 Yes, the tests were run on Windows. A PowerShell install example is above.
 
-**Why are struct checks, checksums, SARIF and VA conversion inside the script?**
-So the format the agent writes claims in is the format the checker reads. There is no separate structure language and no extra package; everything is one standard-library program.
+**Why are struct checks, checksums, SARIF and VA conversion inside the verifier?**
+So the format the agent writes claims in is the format the checker reads. There is no separate structure language and no extra package; `verify-claims-rs` is a single binary with 0 external crates (the optional Python reference is a single standard-library program).
 
 ## Tests
 

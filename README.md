@@ -8,7 +8,7 @@
 
 [English](README.en.md) · Türkçe
 
-**bayt-kanitli-re**, tersine mühendislik yaparken ajanın öne sürdüğü her iddiayı (offset, yapı alanı, paket baytı, opcode) dosyanın gerçek baytlarına karşı denetleyen bir Agent Skill'i, Python komut satırı aracı (`verify_claims.py`) ve saf `std` Rust doğrulayıcıdır (`verify-claims-rs`). Firmware, ikili dosya (binary), sürücü veya cihaz protokolü inceleyen ve ajanın uydurduğu offset'lere güvenmek istemeyen kişiler için yazıldı. Claude Code, Codex CLI, Gemini CLI, OpenCode, Cursor, GitHub Copilot CLI ve Antigravity için kurulum betiği içerir.
+**bayt-kanitli-re**, tersine mühendislik yaparken ajanın öne sürdüğü her iddiayı (offset, yapı alanı, paket baytı, opcode) dosyanın gerçek baytlarına karşı denetleyen bir Agent Skill'i ve saf `std` Rust doğrulayıcısıdır (`verify-claims-rs`, `v1.1.0`). **0 harici bağımlılık**, JSON/SARIF raporu, `246.26 -> 26.31 ms` ve `18.29 -> 2.60 MiB` (9.36x hızlı, 7.03x az bellek). Alternatif / referans olarak Python 3.8+ sürümü (`verify_claims.py`) de bulunur. Firmware, ikili dosya (binary), sürücü veya cihaz protokolü inceleyen ve ajanın uydurduğu offset'lere güvenmek istemeyen kişiler için yazıldı. Claude Code, Codex CLI, Gemini CLI, OpenCode, Cursor, GitHub Copilot CLI ve Antigravity için kurulum betiği içerir.
 
 > **Yetki notu:** Araç yalnızca kendi dosyalarınızda veya analiz izniniz olan hedeflerde kullanılmak üzere yazıldı. Lisans kırma, DRM atlatma ya da kötü amaçlı yazılım geliştirme için tasarlanmadı ve bu amaçlarla özellik eklenmeyecek.
 
@@ -16,11 +16,11 @@
 
 ## Ajanların tersine mühendislikte offset uydurması nasıl önlenir?
 
-Dil modelleri disassembler çıktısını yanlış okuyabilir, olmayan bir yapı alanı söyleyebilir ya da bir offset'i "büyük olasılıkla" diye sunabilir. Bu skill ajana şu kuralı koyar: her iddia `verified` (baytlar kontrol edildi), `inferred` (akıl yürütüldü, kontrol edilmedi) veya `unknown` olarak etiketlenir; yalnızca bayt eşleşmesi `verified` sayılır. `verify_claims.py` iddiaları dosyaya karşı çalıştırır ve tutmayan iddiada sıfırdan farklı çıkış kodu verir.
+Dil modelleri disassembler çıktısını yanlış okuyabilir, olmayan bir yapı alanı söyleyebilir ya da bir offset'i "büyük olasılıkla" diye sunabilir. Bu skill ajana şu kuralı koyar: her iddia `verified` (baytlar kontrol edildi), `inferred` (akıl yürütüldü, kontrol edilmedi) veya `unknown` olarak etiketlenir; yalnızca bayt eşleşmesi `verified` sayılır. `verify-claims-rs` iddiaları dosyaya karşı çalıştırır ve tutmayan iddiada sıfırdan farklı çıkış kodu verir.
 
 ## Hangi araçlarla çalışır?
 
-`SKILL.md` açık Agent Skills biçimindedir (`name`, `description` ve `metadata.version` alanları). Betik ise araçtan bağımsız bir komut satırı programıdır. `kur.py`, skill'i aşağıdaki araçların skill klasörüne kopyalar. Klasör yolları ilgili araçların belgelerine göre yazıldı (Aralık 2026); araç sürümleri değiştikçe değişebilir.
+`SKILL.md` açık Agent Skills biçimindedir (`name`, `description` ve `metadata.version` alanları). `verify-claims-rs` ise araçtan bağımsız bir komut satırı programıdır (opsiyonel referans: `verify_claims.py`). `kur.py`, skill'i aşağıdaki araçların skill klasörüne kopyalar. Klasör yolları ilgili araçların belgelerine göre yazıldı (Aralık 2026); araç sürümleri değiştikçe değişebilir.
 
 | Araç | `--hedef` | Kullanıcı klasörü | Proje klasörü (`--proje`) |
 |---|---|---|---|
@@ -37,16 +37,21 @@ Skill okumayan ajanlar için kök dizindeki [`AGENTS.md`](AGENTS.md) aynı kural
 
 ## Nasıl kurulur?
 
-Gereken: Python 3.8 veya üstü (yalnız standart kütüphane, ek paket yok).
+Gereken: **Rust** (`cargo`, edition 2021; 0 harici crate). Skill kurulumu için Python 3.8+ (`kur.py`, yalnız standart kütüphane).
 
 ```bash
 git clone https://github.com/vandrak/bayt-kanitli-re-reverse-engineering
 cd bayt-kanitli-re-reverse-engineering
+
+# 1) Rust doğrulayıcıyı derle (v1.1.0, 0 bağımlılık)
+cd rust && cargo build --release --locked && cd ..
+
+# 2) Skill'i ajanına kur
 python kur.py --hedef claude,codex      # kullanıcı klasörüne
 python kur.py --hedef all --proje . --kuru   # tüm araçlar, proje klasörüne, yalnız plan
 ```
 
-`python` bulunamazsa `python3` kullanın. Var olan skill, `--overwrite` verilmedikçe değişmez; verilirse eski kopya yanındaki `skills-yedek` klasörüne taşınır.
+Hazır statik binary isterseniz `v1.1.0` [Releases](https://github.com/vandrak/bayt-kanitli-re-reverse-engineering/releases) sayfasından Linux musl (`tar.gz`) veya Windows `+crt-static` (`zip`) artefaktını indirip `SHA256SUMS.txt` ile doğrulayın. `python` bulunamazsa `python3` kullanın; Python yalnızca `kur.py` ve opsiyonel `verify_claims.py` içindir. Var olan skill, `--overwrite` verilmedikçe değişmez; verilirse eski kopya yanındaki `skills-yedek` klasörüne taşınır.
 
 Elle kurmak isterseniz `skills/bayt-kanitli-re` klasörünü aracınızın skill klasörüne kopyalamanız yeterlidir:
 
@@ -63,14 +68,16 @@ Kurduktan sonra ajanınıza "bu firmware'i incele" ya da "bu offset'i doğrula" 
 ## Kısa kullanım örneği
 
 ```bash
-S=skills/bayt-kanitli-re/scripts/verify_claims.py
+B=rust/target/release/verify-claims-rs
 
 # Bir bayt örüntüsünün dosya offset'lerini listele (?? joker bayttır)
-python $S find program.exe "4D 5A ?? 00"
+$B find program.exe "4D 5A ?? 00"
 
-# İddiaları dosyaya karşı doğrula
-python $S verify program.exe skills/bayt-kanitli-re/claims.example.json
+# İddiaları dosyaya karşı doğrula (JSON / SARIF raporu için --format json|sarif)
+$B verify program.exe skills/bayt-kanitli-re/claims.example.json
 ```
+
+Alternatif / referans olarak Python 3.8+ ile `skills/bayt-kanitli-re/scripts/verify_claims.py` de aynı komutları ve çıkış kodlarını sunar (`python $S verify program.exe claims.json`).
 
 İddia dosyası şuna benzer:
 
@@ -122,14 +129,14 @@ Yukarıdaki çıktıda `.text` iddiası ajanın uydurduğu bir başlangıç bayt
 ### Makine okunur rapor
 
 ```bash
-python $S verify program.exe claims.json --format sarif > claims.sarif
+$B verify program.exe claims.json --format sarif > claims.sarif
 ```
 
 SARIF çıktısı yalnız tutmayan iddiaları, `byteOffset` ve `byteLength` ile birlikte listeler. `--format json` her iddia için `verified`/`failed` durumu verir. Her iki biçimde de çıkış kodu aynıdır.
 
-## Rust doğrulayıcı (`verify-claims-rs`)
+## Ana araç: `verify-claims-rs` (Rust, v1.1.0)
 
-`rust/` altındaki `verify-claims-rs`, aynı komutları (`find`, `verify`, `patch`, `sections`, `addr`) sunan saf `std` Rust portudur: **0 harici crate**, edition 2021, kendi SHA-256/MD5/SHA-1 uygulaması ve JSON/SARIF çıktısı. Python sürümüyle aynı çıkış kodlarını (`0` doğrulandı, `1` tutmadı, `2` hatalı girdi) ve aynı metin/JSON/SARIF raporunu üretir.
+`rust/` altındaki `verify-claims-rs`, `find`, `verify`, `patch`, `sections`, `addr` komutlarını sunan saf `std` Rust doğrulayıcısıdır: **0 harici crate**, edition 2021, kendi SHA-256/MD5/SHA-1 uygulaması, JSON/SARIF çıktısı. Çıkış kodları (`0` doğrulandı, `1` tutmadı, `2` hatalı girdi) ve metin/JSON/SARIF raporları opsiyonel Python referansı `verify_claims.py` ile aynıdır.
 
 ```bash
 cd rust
@@ -138,7 +145,7 @@ cargo build --release --locked
 ./target/release/verify-claims-rs find ../program.exe "4D 5A ?? 00"
 ```
 
-- **Diferansiyel testler:** `rust/tests/differential.rs`, aynı hedef ve iddialar için Python `verify_claims.py` ile Rust ikilisinin çıktısını ve çıkış kodunu yan yana karşılaştırır (`find`, `verify`, `int`/biçimler/`sha256` sabitleme, `patch`, `sections`, JSON/SARIF raporları).
+- **Diferansiyel testler:** `rust/tests/differential.rs`, aynı hedef ve iddialar için referans Python `verify_claims.py` ile Rust ikilisinin çıktısını ve çıkış kodunu yan yana karşılaştırır (`find`, `verify`, `int`/biçimler/`sha256` sabitleme, `patch`, `sections`, JSON/SARIF raporları).
 - **Statik binary'ler:** `v1.1.0` Release'inde Linux `x86_64-unknown-linux-musl` (`tar.gz`) ve Windows `x86_64-pc-windows-msvc` (`+crt-static`, `zip`) artefaktları ile `SHA256SUMS.txt` bulunur; indirmek için [Releases](https://github.com/vandrak/bayt-kanitli-re-reverse-engineering/releases) sayfasına bakın.
 - **Ölçüm:** 1 MiB hedef dosya ve 7 iddia (`bytes`, `ascii`, `int`, `struct`, `crc32`, `sha256`, `md5`) üzerinde 25 koşunun medyanı, komut başlatma dahil, Windows'ta: Python `246.26 ms` / `18.29 MiB` tepe bellek, `verify-claims-rs` `26.31 ms` / `2.60 MiB` — **9.36x daha hızlı, 7.03x daha az bellek**. Ölçüm betiği depoya dahil değildir; sayılar yerel ölçümün aynen sonucudur.
 
@@ -153,7 +160,7 @@ cargo build --release --locked
 - **Yama (`patch`):** hedefi asla değiştirmez. Kopyaya yama uygular, her yamalı aralığı geri okur, tüm dosyanın SHA-256 değerini orijinal artı yamalardan hesaplanan beklenen değerle karşılaştırır. Herhangi bir fark varsa hiçbir şey yazılmaz ve çıkış kodu `1` olur.
 
 ```bash
-python $S patch hedef.bin patches.json --out hedef.yamali.bin
+$B patch hedef.bin patches.json --out hedef.yamali.bin
 ```
 
 `patches.json` biçimi: `{"sha256_before": "...", "patches": [{"name": "...", "offset": "0x40", "expect": "74 05", "write": "EB 05"}]}`
@@ -170,7 +177,7 @@ Skill'in akışı: önce kapsam ve izin teyidi, ardından tanımla, çıkar (str
 ## Sık sorulan sorular
 
 **Ajanın verdiği offset doğru mu diye nasıl kontrol ederim?**
-`verify_claims.py find` ile örüntüyü arayın ya da offset ve beklenen baytı bir iddia dosyasına yazıp `verify` çalıştırın. Çıkış kodu `0` ise baytlar iddiayla eşleşiyor demektir.
+`verify-claims-rs find` ile örüntüyü arayın ya da offset ve beklenen baytı bir iddia dosyasına yazıp `verify` çalıştırın. Çıkış kodu `0` ise baytlar iddiayla eşleşiyor demektir.
 
 **Bu skill dosyayı analiz edip yapıyı kendisi mi çözer?**
 Hayır. Çözümlemeyi ajan ve sizin araçlarınız yapar; bu proje yalnızca ortaya atılan iddiaları baytlarla sınar ve ajanı iddiaları etiketlemeye yönlendirir.
@@ -184,8 +191,8 @@ Claude Code, Codex CLI, Gemini CLI, OpenCode, Cursor, GitHub Copilot CLI ve Anti
 **Windows'ta çalışır mı?**
 Evet, testler Windows'ta çalıştırıldı. Kurulum için PowerShell örneği yukarıda.
 
-**Yapı tanımı, sağlama toplamı, SARIF ve VA çevirisi neden betiğin içinde?**
-İddiayı yazan ajanın kullandığı biçimle denetleyen aracın biçimi aynı olsun diye. Ayrı bir yapı tanım dili ya da ek paket gerekmez; her şey tek dosyalık standart kütüphane programıdır.
+**Yapı tanımı, sağlama toplamı, SARIF ve VA çevirisi neden doğrulayıcının içinde?**
+İddiayı yazan ajanın kullandığı biçimle denetleyen aracın biçimi aynı olsun diye. Ayrı bir yapı tanım dili ya da ek paket gerekmez; `verify-claims-rs` tek ikili, 0 harici bağımlılık, saf `std` Rust programıdır (opsiyonel Python referansı da tek dosyalık standart kütüphane programıdır).
 
 ## Test
 
