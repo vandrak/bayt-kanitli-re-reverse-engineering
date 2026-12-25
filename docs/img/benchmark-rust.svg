@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="360" viewBox="0 0 820 360" font-family="Segoe UI,Helvetica,Arial,sans-serif" role="img" aria-label="verify_claims.py vs verify-claims-rs: median 246.26 ms vs 26.31 ms and 18.29 MiB vs 2.60 MiB peak memory">
+<title>verify_claims.py vs verify-claims-rs: measured median time and peak memory</title>
+<rect width="820" height="360" rx="14" fill="#0d1117"/>
+<text x="28" y="40" fill="#e6edf3" font-size="19" font-weight="600">verify: Python vs verify-claims-rs</text>
+<text x="28" y="64" fill="#8b949e" font-size="13">Aynı hedef dosya ve 7 iddia · 25 koşu medyanı · komut başlatma dahil / same target and 7 claims · median of 25 runs · process start included</text>
+
+<text x="28" y="110" fill="#e6edf3" font-size="14" font-weight="600">Süre / Time (ms)</text>
+<rect x="230" y="122" width="470" height="22" rx="5" fill="#161b22"/>
+<rect x="230" y="122" width="470" height="22" rx="5" fill="#f0883e"/>
+<text x="220" y="138" fill="#c9d1d9" font-size="13" text-anchor="end">Python 3.14</text>
+<text x="712" y="138" fill="#f0883e" font-size="13" font-weight="600">246.26 ms</text>
+<rect x="230" y="152" width="470" height="22" rx="5" fill="#161b22"/>
+<rect x="230" y="152" width="50" height="22" rx="5" fill="#3fb950"/>
+<text x="220" y="168" fill="#c9d1d9" font-size="13" text-anchor="end">verify-claims-rs</text>
+<text x="292" y="168" fill="#3fb950" font-size="13" font-weight="600">26.31 ms · 9.36x hızlı</text>
+
+<text x="28" y="216" fill="#e6edf3" font-size="14" font-weight="600">Tepe bellek / Peak memory (MiB)</text>
+<rect x="230" y="228" width="470" height="22" rx="5" fill="#161b22"/>
+<rect x="230" y="228" width="470" height="22" rx="5" fill="#f0883e"/>
+<text x="220" y="244" fill="#c9d1d9" font-size="13" text-anchor="end">Python 3.14</text>
+<text x="712" y="244" fill="#f0883e" font-size="13" font-weight="600">18.29 MiB</text>
+<rect x="230" y="258" width="470" height="22" rx="5" fill="#161b22"/>
+<rect x="230" y="258" width="67" height="22" rx="5" fill="#3fb950"/>
+<text x="220" y="274" fill="#c9d1d9" font-size="13" text-anchor="end">verify-claims-rs</text>
+<text x="309" y="274" fill="#3fb950" font-size="13" font-weight="600">2.60 MiB · 7.03x hafif</text>
+
+<line x1="28" y1="304" x2="792" y2="304" stroke="#30363d"/>
+<text x="28" y="326" fill="#8b949e" font-size="12">Hedef: 1 MiB sentetik dosya, 7 iddia (bytes, ascii, int, struct, crc32, sha256, md5) · Windows, rustc release</text>
+<text x="28" y="345" fill="#8b949e" font-size="12">Ölçüm: yerel PowerShell harness, PeakWorkingSet64 · 0 harici Rust crate</text>
+</svg>

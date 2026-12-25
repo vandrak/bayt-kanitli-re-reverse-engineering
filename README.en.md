@@ -2,9 +2,13 @@
 
 # bayt-kanitli-re: a byte-verified reverse engineering skill for AI coding agents
 
+[![Rust CI](https://github.com/vandrak/bayt-kanitli-re-reverse-engineering/actions/workflows/rust.yml/badge.svg)](https://github.com/vandrak/bayt-kanitli-re-reverse-engineering/actions/workflows/rust.yml)
+[![Rust std-only](https://img.shields.io/badge/rust-std--only-DEA584)](https://github.com/vandrak/bayt-kanitli-re-reverse-engineering/tree/main/rust)
+[![Release](https://img.shields.io/github/v/release/vandrak/bayt-kanitli-re-reverse-engineering)](https://github.com/vandrak/bayt-kanitli-re-reverse-engineering/releases)
+
 English · [Türkçe](README.md)
 
-**bayt-kanitli-re** is an Agent Skill and a Python command-line tool (`verify_claims.py`) that checks every reverse-engineering claim an AI agent makes (offset, struct field, packet byte, opcode) against the actual bytes of the file. It is for people analyzing binaries, firmware, drivers or device protocols who do not want to trust offsets an agent may have invented. It ships an installer for Claude Code, Codex CLI, Gemini CLI, OpenCode, Cursor, GitHub Copilot CLI and Antigravity.
+**bayt-kanitli-re** is an Agent Skill, a Python command-line tool (`verify_claims.py`) and a std-only Rust verifier (`verify-claims-rs`) that check every reverse-engineering claim an AI agent makes (offset, struct field, packet byte, opcode) against the actual bytes of the file. It is for people analyzing binaries, firmware, drivers or device protocols who do not want to trust offsets an agent may have invented. It ships an installer for Claude Code, Codex CLI, Gemini CLI, OpenCode, Cursor, GitHub Copilot CLI and Antigravity.
 
 > **Authorization note:** this tool is meant for your own files and for targets you are authorized to analyze. It is not designed for license cracking, DRM circumvention or malware development, and no features will be added for those purposes.
 
@@ -123,6 +127,23 @@ python $S verify program.exe claims.json --format sarif > claims.sarif
 
 SARIF lists only the failed claims, with `byteOffset` and `byteLength`. `--format json` gives a `verified`/`failed` status per claim. The exit code is the same in every format.
 
+## Rust verifier (`verify-claims-rs`)
+
+`verify-claims-rs` under `rust/` is a std-only Rust port that offers the same commands (`find`, `verify`, `patch`, `sections`, `addr`): **zero external crates**, edition 2021, its own SHA-256/MD5/SHA-1 implementation and JSON/SARIF output. It returns the same exit codes as the Python version (`0` verified, `1` failed, `2` bad input) and produces the same text/JSON/SARIF reports.
+
+```bash
+cd rust
+cargo build --release --locked
+./target/release/verify-claims-rs verify ../program.exe ../claims.json --format json
+./target/release/verify-claims-rs find ../program.exe "4D 5A ?? 00"
+```
+
+- **Differential tests:** `rust/tests/differential.rs` runs the Python `verify_claims.py` and the Rust binary on the same target and claims and compares output and exit codes (`find`, `verify`, `int`/formats/`sha256` pinning, `patch`, `sections`, JSON/SARIF reports).
+- **Static binaries:** the `v1.1.0` release ships Linux `x86_64-unknown-linux-musl` (`tar.gz`) and Windows `x86_64-pc-windows-msvc` (`+crt-static`, `zip`) artifacts plus `SHA256SUMS.txt`; see [Releases](https://github.com/vandrak/bayt-kanitli-re-reverse-engineering/releases).
+- **Measurement:** median of 25 runs on a 1 MiB target file with 7 claims (`bytes`, `ascii`, `int`, `struct`, `crc32`, `sha256`, `md5`), process start included, on Windows: Python `246.26 ms` / `18.29 MiB` peak memory, `verify-claims-rs` `26.31 ms` / `2.60 MiB` — **9.36x faster, 7.03x less memory**. The benchmark harness is not part of the repository; the numbers are the exact result of the local measurement.
+
+![verify_claims.py vs verify-claims-rs: 246.26 ms vs 26.31 ms, 18.29 MiB vs 2.60 MiB](docs/img/benchmark-rust.svg)
+
 ## How does it work?
 
 - **Claim types:** `bytes` (`??` wildcard; `4D 5A`, `4d5a` and `0x4D,0x5A` are all accepted), `ascii`, `utf16le`, and `int` + `value` (`u8`, `i16le`, `u32be` and so on; little-endian when unspecified, sign and range checked).
@@ -170,6 +191,7 @@ So the format the agent writes claims in is the format the checker reads. There 
 
 ```bash
 python -X utf8 -m unittest discover -s tests
+cd rust && cargo test --locked
 ```
 
 ## Other tools

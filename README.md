@@ -2,9 +2,13 @@
 
 # bayt-kanitli-re: yapay zekâ ajanları için bayt doğrulamalı tersine mühendislik skill'i
 
+[![Rust CI](https://github.com/vandrak/bayt-kanitli-re-reverse-engineering/actions/workflows/rust.yml/badge.svg)](https://github.com/vandrak/bayt-kanitli-re-reverse-engineering/actions/workflows/rust.yml)
+[![Rust std-only](https://img.shields.io/badge/rust-std--only-DEA584)](https://github.com/vandrak/bayt-kanitli-re-reverse-engineering/tree/main/rust)
+[![Release](https://img.shields.io/github/v/release/vandrak/bayt-kanitli-re-reverse-engineering)](https://github.com/vandrak/bayt-kanitli-re-reverse-engineering/releases)
+
 [English](README.en.md) · Türkçe
 
-**bayt-kanitli-re**, tersine mühendislik yaparken ajanın öne sürdüğü her iddiayı (offset, yapı alanı, paket baytı, opcode) dosyanın gerçek baytlarına karşı denetleyen bir Agent Skill'i ve Python komut satırı aracıdır (`verify_claims.py`). Firmware, ikili dosya (binary), sürücü veya cihaz protokolü inceleyen ve ajanın uydurduğu offset'lere güvenmek istemeyen kişiler için yazıldı. Claude Code, Codex CLI, Gemini CLI, OpenCode, Cursor, GitHub Copilot CLI ve Antigravity için kurulum betiği içerir.
+**bayt-kanitli-re**, tersine mühendislik yaparken ajanın öne sürdüğü her iddiayı (offset, yapı alanı, paket baytı, opcode) dosyanın gerçek baytlarına karşı denetleyen bir Agent Skill'i, Python komut satırı aracı (`verify_claims.py`) ve saf `std` Rust doğrulayıcıdır (`verify-claims-rs`). Firmware, ikili dosya (binary), sürücü veya cihaz protokolü inceleyen ve ajanın uydurduğu offset'lere güvenmek istemeyen kişiler için yazıldı. Claude Code, Codex CLI, Gemini CLI, OpenCode, Cursor, GitHub Copilot CLI ve Antigravity için kurulum betiği içerir.
 
 > **Yetki notu:** Araç yalnızca kendi dosyalarınızda veya analiz izniniz olan hedeflerde kullanılmak üzere yazıldı. Lisans kırma, DRM atlatma ya da kötü amaçlı yazılım geliştirme için tasarlanmadı ve bu amaçlarla özellik eklenmeyecek.
 
@@ -123,6 +127,23 @@ python $S verify program.exe claims.json --format sarif > claims.sarif
 
 SARIF çıktısı yalnız tutmayan iddiaları, `byteOffset` ve `byteLength` ile birlikte listeler. `--format json` her iddia için `verified`/`failed` durumu verir. Her iki biçimde de çıkış kodu aynıdır.
 
+## Rust doğrulayıcı (`verify-claims-rs`)
+
+`rust/` altındaki `verify-claims-rs`, aynı komutları (`find`, `verify`, `patch`, `sections`, `addr`) sunan saf `std` Rust portudur: **0 harici crate**, edition 2021, kendi SHA-256/MD5/SHA-1 uygulaması ve JSON/SARIF çıktısı. Python sürümüyle aynı çıkış kodlarını (`0` doğrulandı, `1` tutmadı, `2` hatalı girdi) ve aynı metin/JSON/SARIF raporunu üretir.
+
+```bash
+cd rust
+cargo build --release --locked
+./target/release/verify-claims-rs verify ../program.exe ../claims.json --format json
+./target/release/verify-claims-rs find ../program.exe "4D 5A ?? 00"
+```
+
+- **Diferansiyel testler:** `rust/tests/differential.rs`, aynı hedef ve iddialar için Python `verify_claims.py` ile Rust ikilisinin çıktısını ve çıkış kodunu yan yana karşılaştırır (`find`, `verify`, `int`/biçimler/`sha256` sabitleme, `patch`, `sections`, JSON/SARIF raporları).
+- **Statik binary'ler:** `v1.1.0` Release'inde Linux `x86_64-unknown-linux-musl` (`tar.gz`) ve Windows `x86_64-pc-windows-msvc` (`+crt-static`, `zip`) artefaktları ile `SHA256SUMS.txt` bulunur; indirmek için [Releases](https://github.com/vandrak/bayt-kanitli-re-reverse-engineering/releases) sayfasına bakın.
+- **Ölçüm:** 1 MiB hedef dosya ve 7 iddia (`bytes`, `ascii`, `int`, `struct`, `crc32`, `sha256`, `md5`) üzerinde 25 koşunun medyanı, komut başlatma dahil, Windows'ta: Python `246.26 ms` / `18.29 MiB` tepe bellek, `verify-claims-rs` `26.31 ms` / `2.60 MiB` — **9.36x daha hızlı, 7.03x daha az bellek**. Ölçüm betiği depoya dahil değildir; sayılar yerel ölçümün aynen sonucudur.
+
+![verify_claims.py vs verify-claims-rs: 246.26 ms vs 26.31 ms, 18.29 MiB vs 2.60 MiB](docs/img/benchmark-rust.svg)
+
 ## Nasıl çalışır?
 
 - **İddia türleri:** `bytes` (`??` joker; `4D 5A`, `4d5a`, `0x4D,0x5A` yazımları kabul edilir), `ascii`, `utf16le` ve `int` + `value` (`u8`, `i16le`, `u32be` gibi; belirtilmezse little-endian, işaret ve aralık denetlenir).
@@ -170,6 +191,7 @@ Evet, testler Windows'ta çalıştırıldı. Kurulum için PowerShell örneği y
 
 ```bash
 python -X utf8 -m unittest discover -s tests
+cd rust && cargo test --locked
 ```
 
 ## Diğer araçlar
